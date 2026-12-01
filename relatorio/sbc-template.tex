@@ -1,0 +1,169 @@
+\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+\usepackage{graphicx,url}
+\usepackage{float}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+
+
+     
+\sloppy
+
+\title{Trabalho Final - Merge Sort em Assembly MIPS\\ CI1210 - PROJETOS DIGITAIS E MICROPROCESSADORES
+\\ PROF. EDUARDO TODT
+\\ SEMESTRE 2026/2
+}
+
+\author{Miguel Honczaryk Ribeiro\inst{1}}
+
+
+\address{Departamento de Informática -- Universidade Federal do Paraná (UFPR)\\
+  Curitiba -- PR -- Brasil
+  \email{mhr26@inf.ufpr.br}
+}
+
+\begin{document} 
+
+\maketitle
+
+\begin{abstract}
+  This work implements Merge Sort in MIPS Assembly using recursive
+calls and adjacent swaps. The stack is used to keep the parameters and return
+address of each call.
+\end{abstract}
+     
+\begin{resumo} 
+  Neste trabalho, o Merge Sort foi implementado em Assembly MIPS
+com chamadas recursivas e trocas entre posições vizinhas. A pilha guarda os
+parâmetros e o endereço de retorno de cada chamada.
+\end{resumo}
+
+
+\section{Organização do programa}
+
+O objetivo é ordenar um vetor de inteiros em ordem crescente. Para isso, o vetor é dividido
+ao meio até que cada parte tenha no máximo um elemento. As partes são então reunidas
+em ordem, utilizando trocas locais, como solicitado no enunciado \cite{todt2026}.
+
+Na função main, o endereço do vetor é passado em \$a0. Os registradores \$a1 e
+\$a2 recebem os índices inicial e final. O simulador aceita apenas a diretiva .text, então
+o vetor é inicializado com addi e sw. O endereço inicial é 0, o índice final é 6 e a pilha
+começa no endereço 256. Ao final, os valores podem ser conferidos na memória e nos
+registradores \$t0 a \$t6.
+
+\section{Recursão e uso da pilha} \label{sec:recursao}
+
+Cada chamada de merge\_sort reserva 24 bytes na pilha. Cinco palavras guardam os
+registradores e a última fica livre, mantendo o tamanho do quadro múltiplo de oito. O
+endereço de retorno precisa ser salvo porque as instruções jal alteram \$ra.
+
+\begin{verbatim}
+addi $sp, $sp, -24
+sw $ra, 0($sp)
+sw $a0, 4($sp)
+sw $a1, 8($sp)
+sw $a2, 12($sp)
+sw $s0, 16($sp)
+\end{verbatim}
+
+Se o início for maior ou igual ao fim, a função retorna. Caso contrário, calcula o meio
+em \$s0 e chama a si mesma para cada metade. Os parâmetros originais são recuperados
+da pilha quando necessário. Depois da chamada de merge, a função restaura os cinco
+registradores e libera o espaço reservado. O mesmo retorno é usado no caso base.
+
+O trecho abaixo mostra o cálculo do meio e as duas chamadas recursivas. O registrador \texttt{\$s0} guarda o meio, enquanto o índice final da segunda metade é recuperado da pilha.
+
+\begin{verbatim}
+add $s0, $a1, $a2
+srl $s0, $s0, 1
+
+# metade esquerda
+add $a2, $s0, $zero
+jal merge_sort
+add $zero, $zero, $zero
+
+# metade direita
+lw $a0, 4($sp)
+addi $a1, $s0, 1
+lw $a2, 12($sp)
+jal merge_sort
+add $zero, $zero, $zero
+\end{verbatim}
+
+\section{Junção das metades}
+
+A função merge recebe o vetor e os três índices (início, meio e fim). Foram utilizados
+dois índices: i, que começa na primeira posição da metade esquerda, e j, que começa na
+primeira posição da metade direita.
+Se o elemento em i for menor ou igual ao de j, basta avançar i. Caso contrário,
+o elemento em j é levado até i por trocas entre vizinhos, e os dois índices avançam. A
+função termina quando uma das metades acaba.
+
+\begin{verbatim}
+sll $t2, $t5, 2
+add $t2, $a0, $t2
+lw $t3, -4($t2)
+lw $t4, 0($t2)
+sw $t4, -4($t2)
+sw $t3, 0($t2)
+\end{verbatim}
+
+Ao juntar [2, 5] e [1, 4], o valor 1 passa por 5 e 2. Depois, 4 troca com 5, resultando em
+[1, 2, 4, 5], sem vetor auxiliar.
+
+\section{Exemplo e funcionamento da simulação}
+
+A Tabela~\ref{tab:teste} apresenta vetor de teste e a respectiva saída esperada. O vetor corresponde ao exemplo do enunciado e foi executado no simulador do Izalorran \cite{simulador}.
+
+\begin{table}[H]
+\centering
+\caption{Vetor para teste.}
+\label{tab:teste}
+\begin{tabular}{ll}
+\hline
+Entrada & Saída esperada \\
+\hline
+38, 27, 43, 3, 9, 82, 10 & 3, 9, 10, 27, 38, 43, 82 \\
+\hline
+\end{tabular}
+\end{table}
+
+Inicialmente, o vetor é armazenado na memória de dados e o registrador \$sp recebe o valor 256, como mostrado na Figura~\ref{fig:vetorInicializado}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{imagens/VetorInicializado.png}
+\caption{Vetor inicializado}
+\label{fig:vetorInicializado}
+\end{figure}
+
+Durante a recursão, cada chamada reserva 24 bytes na pilha. Na Figura~\ref{fig:pilhaRecursao}, o registrador \$sp possui o valor 160, indicando quatro chamadas ativas e 96 bytes reservados.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{imagens/PilhaRecursao.png}
+\caption{Estado da pilha após entrar em merge\_sort}
+\label{fig:pilhaRecursao}
+\end{figure}
+
+
+Ao final da execução, o vetor está ordenado e o registrador \$sp retorna a 256, como mostra a Figura~\ref{fig:resultadoFinal}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{imagens/ResultadoFinal.png}
+\caption{Estado final da simulação}
+\label{fig:resultadoFinal}
+\end{figure}
+
+\section{Conclusão}
+
+O programa conseguiu ordenar o vetor utilizando chamadas recursivas e trocas entre elementos vizinhos. Durante a simulação, foi possível observar o uso da pilha para preservar os registradores e os parâmetros de cada chamada, assim como sua restauração ao final da execução. A junção por trocas locais permite realizar a ordenação sem utilizar um vetor auxiliar, embora possa exigir mais operações que a implementação tradicional do Merge Sort.
+
+Git: \url{https://github.com/miguelhr00/merge-sort-mips}.
+
+\bibliographystyle{sbc}
+\bibliography{sbc-template}
+
+\end{document}
